@@ -14,7 +14,7 @@ import prisma from "../db.js";
 //                            y obras que el scraper realmente va a actualizar).
 // ─────────────────────────────────────────────────────────────
 
-const LIST_TTL_MS = 10 * 60_000;
+const LIST_TTL_MS = 60 * 60_000;
 let _listCache = { data: null, at: 0 };
 let _listInflight = null;
 
@@ -173,6 +173,7 @@ export async function upsertManhwa(item) {
     where: { id: String(item.id) },
     create: { id: String(item.id), ...data },
     update: data,
+    select: { id: true },
   });
 }
 
@@ -191,6 +192,7 @@ export async function upsertManhwaBatch(items) {
           where: { id: String(item.id) },
           create: { id: String(item.id), ...data },
           update: data,
+          select: { id: true },
         });
       })
     );
@@ -216,6 +218,7 @@ export async function relinkManhwaBatch(items) {
               remoteId: String(item.remoteId),
               ...(item.nameKey ? { nameKey: item.nameKey } : {}),
             },
+            select: { id: true },
           });
         } catch (err) {
           console.warn(`[catalog] no se pudo re-vincular ${item.id}: ${err.message}`);

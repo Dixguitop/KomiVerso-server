@@ -47,11 +47,12 @@ app.use((req, res) => {
   res.status(404).json({ error: "Ruta no encontrada" });
 });
 
-cron.schedule("*/20 * * * *", () => {
-  runScraper();
-});
-
-setTimeout(() => runScraper(), 5000);
+// Scraper cada 3 horas (antes cada 20 min). Se puede apagar con SCRAPER_ENABLED=false en Render.
+if (process.env.SCRAPER_ENABLED !== "false") {
+  cron.schedule("0 */3 * * *", () => {
+    runScraper();
+  });
+}
 
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`KōmiVerso API escuchando en http://0.0.0.0:${PORT}`);

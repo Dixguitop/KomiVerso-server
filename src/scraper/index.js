@@ -131,6 +131,11 @@ function updateManga(manga, detail) {
 let running = false;
 const dirty = new Set();
 
+// Obras que se revisaron y no cambiaron nada: no se vuelven a revisar por 6 h
+// (evita releer/reescribir la misma fila completa en cada ciclo).
+const COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const noChangeAt = new Map();
+
 // dataById solo contiene obras COMPLETAS (nuevas, o cargadas para actualizar).
 // Las filas livianas de loadCatalogLight() nunca deben llegar a un upsert.
 async function flushDirty(dataById) {
@@ -272,7 +277,8 @@ for (const remote of catalog) {
       const missingChapters = !local.chapterCount;
 
       if (remoteChapter > localChapter || missingChapters) {
-        if (!jobs.some((job) => job.manga === local)) {
+        const cooling = Date.now() - (noChangeAt.get(String(local.id)) || 0) < COOLDOWN_MS;
+        if (!cooling && !jobs.some((job) => job.manga === local)) {
           jobs.push({ manga: local, type: "UPDATE" });
           reviewCount++;
         }
@@ -322,6 +328,8 @@ for (const remote of catalog) {
             dirty.add(String(manga.id));
           } else if (job.type === "NEW") {
             dirty.add(String(manga.id));
+          } else {
+            noChangeAt.set(String(manga.id), Date.now());
           }
           completed++;
         } catch {

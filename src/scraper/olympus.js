@@ -115,6 +115,11 @@ function buildOlympusId(numericId) {
 
 let running = false;
 
+// Obras que ya se procesaron y siguen "incompletas" (sin sinopsis o con menos
+// capítulos que el remoto): no se reintentan por 6 h.
+const COOLDOWN_MS = 6 * 60 * 60 * 1000;
+const triedAt = new Map();
+
 export async function runOlympusScraper() {
   if (running) {
     console.log("[olympus] Ya hay un scrape en curso, se omite.");
@@ -219,8 +224,9 @@ export async function runOlympusScraper() {
           remoteCap > localCap ||
           !local.hasSinopsis ||
           localCap === 0;
-        if (needsUpdate) {
-          jobs.push({ manga: local, type: "UPDATE", slug });
+        const cooling = Date.now() - (triedAt.get(String(local.id)) || 0) < COOLDOWN_MS;
+        if (needsUpdate && !cooling) {
+          jobs.push({ manga: local, type: "UPDATE", slug, remoteCap });
         }
       }
     }
@@ -292,6 +298,12 @@ export async function runOlympusScraper() {
               manga.capitulo = getChapterNumber(manga.capitulos[0].chapter);
             }
           }
+
+          const stillIncomplete =
+            !manga.sinopsis ||
+            manga.capitulos.length === 0 ||
+            manga.capitulos.length < (job.remoteCap || 0);
+          if (stillIncomplete) triedAt.set(String(manga.id), Date.now());
 
           dirty.push(manga);
           if (job.type !== "NEW") updated++;
